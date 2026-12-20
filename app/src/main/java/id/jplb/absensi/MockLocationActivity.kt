@@ -66,9 +66,9 @@ class MockLocationActivity : AppCompatActivity() {
         etLng.setText(prefs.getString("mock_lng", AppConfig.DEFAULT_MOCK_LNG.toString()))
 
         val swAutoStart = findViewById<com.google.android.material.materialswitch.MaterialSwitch>(R.id.swAutoStart)
-        swAutoStart.isChecked = prefs.getBoolean("mock_auto_start", true)
+        swAutoStart.isChecked = prefs.getBoolean("mock_auto_app_open", true)
         swAutoStart.setOnCheckedChangeListener { _, checked ->
-            prefs.edit().putBoolean("mock_auto_start", checked).apply()
+            prefs.edit().putBoolean("mock_auto_app_open", checked).apply()
         }
 
         findViewById<View>(R.id.btnPickMap).setOnClickListener {

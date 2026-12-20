@@ -45,7 +45,10 @@ tanpa Google Maps/API key. Pemilih peta memakai osmdroid + tile OpenStreetMap, p
    - Favorit bawaan kedua: **Gudang Bengkel** (`-8.6236389, 116.1491389`), otomatis ditambahkan saat aplikasi dibuka pertama kali setelah update.
    - Mode pengembang internal aktif otomatis saat aplikasi dibuka; tekan lama teks versi di home untuk mematikan.
    - Panduan mengaktifkan Developer Options tiap HP ada di kartu "Panduan tiap HP" pada layar Lokasi Virtual.
-   - Toggle **Aktif otomatis saat HP dinyalakan** (default aktif) menyalakan lokasi virtual setelah boot memakai koordinat terakhir. Perlu izin lokasi dan aplikasi terpilih sebagai mock location app.
+   - **Lokasi virtual nyala saat aplikasi dibuka, mati saat ditutup**: mode otomatis menyalakan mock location di `onResume` dan mematikannya di `onPause`. Butuh izin lokasi dan aplikasi terpilih sebagai mock location app.
+   - **Tombol manual** di layar Lokasi Virtual: Aktifkan / Nonaktifkan Lokasi, tetap tersedia kapan saja.
+   - **Export/Import ID perangkat**: menu ⋮ → Ekspor / Impor ID Perangkat menghasilkan file JSON berisi `device_id`, bisa dipindahkan ke HP lain untuk diimpor kembali.
+   - Toggle **Nyalakan otomatis saat aplikasi dibuka** (default aktif) di layar Lokasi Virtual.
    - Quick Settings: tambahkan tile **Lokasi Virtual** lewat tombol pensil → Add a control untuk menyalakan/memativikan tanpa membuka aplikasi.
    - Notifikasi saat aktif memiliki tombol **Matikan**.
 3. Jika diminta, di *Developer options → Mock location app / Select mock location app*, pilih aplikasi ini.

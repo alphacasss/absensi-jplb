@@ -9,6 +9,7 @@ object AppConfig {
         "https://script.google.com/macros/s/AKfycbwRz_d-BelbTHUAe_195XoNvUr6YoN4TWMt5f9YJp9I8BHM0Z0frb0ydmSsbvDSeKWF/exec"
     private const val PREF_NAME = "absensi_jplb"
     const val PREF_URL = "app_url"
+    const val PREF_DEVICE_ID = "device_id"
 
     const val DEFAULT_MOCK_LAT = -8.633967
     const val DEFAULT_MOCK_LNG = 116.440739
@@ -102,4 +103,43 @@ object AppConfig {
         if (url == null) prefs.edit().remove(PREF_URL).apply()
         else prefs.edit().putString(PREF_URL, url).apply()
     }
+
+    /** ID perangkat aplikasi (bukan localStorage Chrome). Dihasilkan sekali, dipakai ulang. */
+    fun getDeviceId(context: Context): String {
+        val prefs = context.getSharedPreferences(PREF_NAME, Context.MODE_PRIVATE)
+        return prefs.getString(PREF_DEVICE_ID, "")?.takeIf { it.isNotBlank() }
+            ?: run {
+                val id = java.util.UUID.randomUUID().toString()
+                prefs.edit().putString(PREF_DEVICE_ID, id).apply()
+                id
+            }
+    }
+
+    /** Ekspor device ID ke JSON string. */
+    fun exportDeviceIdJson(context: Context): String {
+        val id = getDeviceId(context)
+        return org.json.JSONObject()
+            .put("device_id", id)
+            .put("app", "id.jplb.absensi")
+            .put("version", BuildConfig.VERSION_NAME)
+            .toString()
+    }
+
+    /** Impor device ID dari JSON string. Kembalikan true jika berhasil. */
+    fun importDeviceIdJson(context: Context, json: String): Boolean {
+        return try {
+            val obj = org.json.JSONObject(json)
+            val id = obj.optString("device_id", null)
+            if (id.isNullOrBlank()) false
+            else {
+                prefsEdit(context).putString(PREF_DEVICE_ID, id).apply()
+                true
+            }
+        } catch (e: Exception) {
+            false
+        }
+    }
+
+    private fun prefsEdit(context: Context) =
+        context.getSharedPreferences(PREF_NAME, Context.MODE_PRIVATE).edit()
 }

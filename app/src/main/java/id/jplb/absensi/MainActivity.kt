@@ -14,6 +14,7 @@ import android.view.View
 import android.widget.EditText
 import android.widget.TextView
 import android.widget.Toast
+import id.jplb.absensi.MockLocationService
 import androidx.appcompat.app.AppCompatActivity
 import androidx.activity.result.contract.ActivityResultContracts
 import androidx.appcompat.content.res.AppCompatResources
@@ -23,6 +24,7 @@ import androidx.core.content.ContextCompat
 import androidx.core.content.FileProvider
 import com.google.android.material.appbar.MaterialToolbar
 import java.io.File
+
 
 class MainActivity : AppCompatActivity() {
 
@@ -37,6 +39,12 @@ class MainActivity : AppCompatActivity() {
         ActivityResultContracts.StartActivityForResult()
     ) {
         pendingApk?.let { file -> installApk(file) }
+    }
+
+    private val pickJson = registerForActivityResult(
+        ActivityResultContracts.OpenDocument()
+    ) { uri ->
+        uri?.let { importDeviceIdFromUri(it) }
     }
 
     private val chromePackages = listOf(
@@ -61,6 +69,8 @@ class MainActivity : AppCompatActivity() {
                 R.id.action_check_update -> { checkForUpdate(false); true }
                 R.id.action_change_url -> { showUrlDialog(); true }
                 R.id.action_about -> { showAbout(); true }
+                R.id.action_export_device_id -> { exportDeviceId(); true }
+                R.id.action_import_device_id -> { importDeviceId(); true }
                 else -> false
             }
         }
@@ -97,6 +107,12 @@ class MainActivity : AppCompatActivity() {
         super.onResume()
         updateStatus()
         applyDevMode()
+        startMockIfEnabled()
+    }
+
+    override fun onPause() {
+        super.onPause()
+        stopMock()
     }
 
     private fun applyDevMode() {
@@ -360,6 +376,72 @@ class MainActivity : AppCompatActivity() {
             .setMessage("Aplikasi absensi Gudang JPLB. Jika Chrome tersedia, ID dan otorisasi perangkat memakai profil Chrome yang sama. Jika tidak, aplikasi memakai browser lain atau mode WebView.")
             .setPositiveButton("OK", null)
             .show()
+    }
+
+    private fun exportDeviceId() {
+        val json = AppConfig.exportDeviceIdJson(this)
+        val dir = File(getExternalFilesDir("device"), "export").apply { mkdirs() }
+        val file = File(dir, "device_id_${AppConfig.getDeviceId(this).take(8)}.json")
+        file.outputStream().use { output -> output.write(json.toByteArray()) }
+        val uri = FileProvider.getUriForFile(this, "$packageName.fileprovider", file)
+        val intent = Intent(Intent.ACTION_SEND).apply {
+            setType("application/json")
+            putExtra(Intent.EXTRA_STREAM, uri)
+            addFlags(Intent.FLAG_GRANT_READ_URI_PERMISSION)
+            putExtra(Intent.EXTRA_SUBJECT, getString(R.string.device_export_title))
+            putExtra(Intent.EXTRA_TEXT, json)
+        }
+        try {
+            startActivity(Intent.createChooser(intent, getString(R.string.device_export_title)))
+        } catch (e: Exception) {
+            toast(getString(R.string.device_export_saved, file.absolutePath))
+        }
+    }
+
+    private fun importDeviceId() {
+        pickJson.launch(arrayOf("application/json"))
+    }
+
+    private fun importDeviceIdFromUri(uri: Uri) {
+        try {
+            val input = contentResolver.openInputStream(uri) ?: return
+            val json = input.bufferedReader().use { it.readText() }
+            if (AppConfig.importDeviceIdJson(this, json)) {
+                toast(getString(R.string.device_import_ok))
+            } else {
+                toast(getString(R.string.device_import_fail))
+            }
+        } catch (e: Exception) {
+            toast(getString(R.string.device_import_fail))
+        }
+    }
+
+    private fun startMockIfEnabled() {
+        val prefs = getSharedPreferences("absensi_jplb", MODE_PRIVATE)
+        val dev = prefs.getBoolean("dev_mode", true)
+        val auto = prefs.getBoolean("mock_auto_app_open", true)
+        if (!dev || !auto) return
+        val lat = prefs.getString("mock_lat", null)?.toDoubleOrNull()
+        val lng = prefs.getString("mock_lng", null)?.toDoubleOrNull()
+        if (lat == null || lng == null) return
+        if (lat !in -90.0..90.0 || lng !in -180.0..180.0) return
+        val intent = Intent(this, MockLocationService::class.java).apply {
+            action = MockLocationService.ACTION_START
+            putExtra(MockLocationService.EXTRA_LAT, lat)
+            putExtra(MockLocationService.EXTRA_LNG, lng)
+        }
+        try {
+            ContextCompat.startForegroundService(this, intent)
+        } catch (e: Exception) {
+            // background start dibatasi Android 12+; diabaikan agar tidak crash
+        }
+    }
+
+    private fun stopMock() {
+        val intent = Intent(this, MockLocationService::class.java).apply {
+            action = MockLocationService.ACTION_STOP
+        }
+        startService(intent)
     }
 
     private fun toast(message: String) {

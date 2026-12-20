@@ -85,7 +85,7 @@
                 android:layout_height="wrap_content"
                 android:layout_marginTop="16dp"
                 android:checked="true"
-                android:text="@string/mock_auto_start"
+                android:text="@string/mock_auto_app_open"
                 android:textColor="@color/text" />
 
             <com.google.android.material.textfield.TextInputLayout

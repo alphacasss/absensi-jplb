@@ -14,4 +14,12 @@
         android:id="@+id/action_about"
         android:title="@string/menu_about"
         app:showAsAction="never" />
+    <item
+        android:id="@+id/action_export_device_id"
+        android:title="@string/menu_export_device_id"
+        app:showAsAction="never" />
+    <item
+        android:id="@+id/action_import_device_id"
+        android:title="@string/menu_import_device_id"
+        app:showAsAction="never" />
 </menu>

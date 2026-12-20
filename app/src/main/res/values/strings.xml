@@ -35,7 +35,7 @@
     <string name="mock_warning">Lokasi yang Anda pilih akan dipakai aplikasi dan browser di perangkat ini.</string>
     <string name="mock_lat">Latitude</string>
     <string name="mock_lng">Longitude</string>
-    <string name="mock_auto_start">Aktif otomatis saat HP dinyalakan</string>
+    <string name="mock_auto_app_open">Nyalakan otomatis saat aplikasi dibuka</string>
     <string name="mock_start">Aktifkan Lokasi</string>
     <string name="mock_stop">Nonaktifkan Lokasi</string>
     <string name="mock_status_on">Status: LOKASI VIRTUAL AKTIF</string>
@@ -63,6 +63,15 @@
     <string name="update_downloading">Mengunduh update…</string>
     <string name="update_no_apk">File APK tidak ditemukan di release</string>
     <string name="update_install_permission">Izinkan instal aplikasi unknown source untuk melanjutkan</string>
+    <string name="menu_export_device_id">Ekspor ID Perangkat</string>
+    <string name="menu_import_device_id">Impor ID Perangkat</string>
+    <string name="device_export_title">Ekspor ID Perangkat</string>
+    <string name="device_export_msg">Simpan ID perangkat ke file JSON?</string>
+    <string name="device_export_saved">Tersimpan di %1$s</string>
+    <string name="device_import_title">Impor ID Perangkat</string>
+    <string name="device_import_msg">Pilih file JSON berisi ID perangkat.</string>
+    <string name="device_import_ok">ID perangkat diimpor</string>
+    <string name="device_import_fail">Gagal mengimpor file JSON</string>
     <string name="tile_label">Lokasi Virtual</string>
     <string name="tile_on">Matikan Lokasi</string>
     <string name="tile_off">Lokasi Virtual</string>

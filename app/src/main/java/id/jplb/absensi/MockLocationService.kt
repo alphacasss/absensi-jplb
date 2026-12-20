@@ -52,6 +52,14 @@ class MockLocationService : Service() {
         createChannel()
     }
 
+    /** Parse koordinat tersimpan. Null berarti tidak ada koordinat valid — jangan pernah pakai (0,0). */
+    private fun parseCoordinates(latRaw: String?, lngRaw: String?): Pair<Double, Double>? {
+        val lat = latRaw?.trim()?.toDoubleOrNull() ?: return null
+        val lng = lngRaw?.trim()?.toDoubleOrNull() ?: return null
+        if (lat !in -90.0..90.0 || lng !in -180.0..180.0) return null
+        return lat to lng
+    }
+
     override fun onBind(intent: Intent?): IBinder? = null
 
     override fun onStartCommand(intent: Intent?, flags: Int, startId: Int): Int {
