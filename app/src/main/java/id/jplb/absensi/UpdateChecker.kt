@@ -12,7 +12,8 @@ object UpdateChecker {
         val tag: String,
         val notes: String,
         val apkUrl: String?,
-        val size: Long
+        val size: Long,
+        val digest: String? = null
     )
 
     fun fetchLatest(): ReleaseInfo {
@@ -26,12 +27,14 @@ object UpdateChecker {
         val obj = JSONObject(body)
         var apkUrl: String? = null
         var size = 0L
+        var assetDigest: String? = null
         obj.optJSONArray("assets")?.let { assets ->
             for (i in 0 until assets.length()) {
                 val asset = assets.getJSONObject(i)
                 if (asset.optString("name", "").endsWith(".apk", true)) {
                     apkUrl = asset.optString("browser_download_url")
                     size = asset.optLong("size")
+                    assetDigest = asset.optString("digest").ifBlank { null }
                     break
                 }
             }
@@ -40,7 +43,8 @@ object UpdateChecker {
             tag = obj.optString("tag_name", ""),
             notes = obj.optString("body", ""),
             apkUrl = apkUrl,
-            size = size
+            size = size,
+            digest = assetDigest
         )
     }
 

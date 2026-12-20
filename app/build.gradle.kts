@@ -23,8 +23,8 @@ android {
         applicationId = "id.jplb.absensi"
         minSdk = 21
         targetSdk = 34
-        versionCode = 10
-        versionName = "1.2.7"
+        versionCode = 11
+        versionName = "1.2.8"
     }
 
     signingConfigs {
@@ -69,6 +69,16 @@ android {
         abortOnError = false
         checkReleaseBuilds = false
     }
+
+    applicationVariants.all {
+        val version = versionName
+        if (buildType.name == "release") {
+            outputs.all {
+                (this as? com.android.build.gradle.internal.api.BaseVariantOutputImpl)
+                    ?.outputFileName = "absensi-jplb-v$version.apk"
+            }
+        }
+    }
 }
 
 dependencies {
@@ -79,4 +89,5 @@ dependencies {
     implementation("androidx.swiperefreshlayout:swiperefreshlayout:1.1.0")
     implementation("com.google.android.material:material:1.12.0")
     implementation("org.osmdroid:osmdroid-android:6.1.20")
+    testImplementation("junit:junit:4.13.2")
 }

@@ -276,7 +276,18 @@ class MainActivity : AppCompatActivity() {
                 conn.inputStream.use { input ->
                     file.outputStream().use { output -> input.copyTo(output) }
                 }
+                val digestOk = ApkVerifier.matchesDigest(
+                    info.digest,
+                    ApkVerifier.fingerprint(file.readBytes())
+                )
+                val signerOk = verifyApk(file)
                 runOnUiThread {
+                    if (!digestOk || !signerOk) {
+                        file.delete()
+                        val reason = if (!digestOk) "SHA-256 tidak cocok" else "penandatangan berbeda"
+                        toast("APK gagal verifikasi: $reason")
+                        return@runOnUiThread
+                    }
                     pendingApk = file
                     startInstall(file)
                 }
@@ -284,6 +295,17 @@ class MainActivity : AppCompatActivity() {
                 runOnUiThread { toast("Gagal mengunduh: ${e.message}") }
             }
         }.start()
+    }
+
+    private fun verifyApk(file: File): Boolean {
+        val flags = ApkVerifier.flags()
+        val installed = packageManager.getPackageInfo(packageName, flags)
+        val candidate = packageManager.getPackageArchiveInfo(file.absolutePath, flags) ?: return false
+        if (candidate.packageName != packageName) return false
+        return ApkVerifier.sameSigner(
+            ApkVerifier.signatures(installed),
+            ApkVerifier.signatures(candidate)
+        )
     }
 
     private fun startInstall(file: File) {

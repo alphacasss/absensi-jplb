@@ -6,7 +6,11 @@ import android.content.Context
 import android.content.Intent
 import android.content.pm.PackageManager
 import android.graphics.Bitmap
+import android.net.ConnectivityManager
+import android.net.Network
+import android.net.NetworkCapabilities
 import android.net.Uri
+import android.os.Build
 import android.os.Bundle
 import android.os.Message
 import android.view.View
@@ -44,7 +48,10 @@ class WebActivity : AppCompatActivity() {
     private lateinit var progress: ProgressBar
     private lateinit var toolbar: MaterialToolbar
     private lateinit var errorView: View
+    private lateinit var offlineBanner: View
 
+    private var networkCallback: ConnectivityManager.NetworkCallback? = null
+    private var wasOffline = false
     private var pendingGeoOrigin: String? = null
     private var pendingGeoCallback: GeolocationPermissions.Callback? = null
     private var lastBackPress = 0L
@@ -74,10 +81,12 @@ class WebActivity : AppCompatActivity() {
         progress = findViewById(R.id.progressBar)
         toolbar = findViewById(R.id.toolbar)
         errorView = findViewById(R.id.errorView)
+        offlineBanner = findViewById(R.id.offlineBanner)
 
         setupToolbar()
         setupWebView()
         setupBackHandler()
+        setupNetworkMonitor()
 
         if (savedInstanceState != null && webView.restoreState(savedInstanceState) != null) {
             updateTitle(currentUrl())
@@ -138,7 +147,7 @@ class WebActivity : AppCompatActivity() {
             domStorageEnabled = true
             databaseEnabled = true
             setGeolocationEnabled(true)
-            javaScriptCanOpenWindowsAutomatically = true
+            javaScriptCanOpenWindowsAutomatically = false
             setSupportMultipleWindows(true)
             loadWithOverviewMode = true
             useWideViewPort = true
@@ -146,7 +155,7 @@ class WebActivity : AppCompatActivity() {
             displayZoomControls = false
             mediaPlaybackRequiresUserGesture = false
             allowFileAccess = false
-            mixedContentMode = WebSettings.MIXED_CONTENT_ALWAYS_ALLOW
+            mixedContentMode = WebSettings.MIXED_CONTENT_NEVER_ALLOW
             cacheMode = WebSettings.LOAD_DEFAULT
             userAgentString = "$userAgentString AbsensiJPLB/1.0"
         }
@@ -288,6 +297,45 @@ class WebActivity : AppCompatActivity() {
         }
     }
 
+    private fun setupNetworkMonitor() {
+        val cm = getSystemService(Context.CONNECTIVITY_SERVICE) as ConnectivityManager
+        if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.N) {
+            val callback = object : ConnectivityManager.NetworkCallback() {
+                override fun onAvailable(network: Network) = onNetworkChange(true)
+                override fun onLost(network: Network) = onNetworkChange(false)
+            }
+            cm.registerDefaultNetworkCallback(callback)
+            networkCallback = callback
+        } else {
+            onNetworkChange(isOnline(cm))
+        }
+    }
+
+    private fun isOnline(cm: ConnectivityManager): Boolean {
+        if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.M) {
+            val network = cm.activeNetwork ?: return false
+            val caps = cm.getNetworkCapabilities(network) ?: return false
+            return caps.hasCapability(NetworkCapabilities.NET_CAPABILITY_INTERNET)
+        }
+        @Suppress("DEPRECATION")
+        return cm.activeNetworkInfo?.isConnected == true
+    }
+
+    private fun onNetworkChange(isOnline: Boolean) {
+        runOnUiThread {
+            offlineBanner.visibility =
+                if (OfflineRetry.shouldShowBanner(isOnline)) View.VISIBLE else View.GONE
+            if (OfflineRetry.shouldAutoRetry(isOnline, wasOffline)) loadApp()
+            wasOffline = !isOnline
+        }
+    }
+
+    override fun onResume() {
+        super.onResume()
+        val cm = getSystemService(Context.CONNECTIVITY_SERVICE) as ConnectivityManager
+        onNetworkChange(isOnline(cm))
+    }
+
     private fun setupBackHandler() {
         onBackPressedDispatcher.addCallback(this, object : OnBackPressedCallback(true) {
             override fun handleOnBackPressed() {
@@ -391,6 +439,12 @@ class WebActivity : AppCompatActivity() {
     }
 
     override fun onDestroy() {
+        networkCallback?.let { callback ->
+            if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.O) {
+                val cm = getSystemService(Context.CONNECTIVITY_SERVICE) as ConnectivityManager
+                cm.unregisterNetworkCallback(callback)
+            }
+        }
         webView.destroy()
         super.onDestroy()
     }
