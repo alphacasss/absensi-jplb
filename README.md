@@ -42,6 +42,10 @@ tanpa Google Maps/API key. Pemilih peta memakai osmdroid + tile OpenStreetMap, p
    - Tekan **Simpan** untuk menyimpan titik sebagai lokasi favorit (disimpan lokal).
    - Chip favorit sekali klik langsung dipakai; long-press chip untuk menghapus.
    - Koordinat bawaan: `-8.633967, 116.440739` (juga ditambahkan sebagai favorit "Lokasi Default" saat pertama dibuka).
+   - Favorit bawaan kedua: **Gudang Bengkel** (`-8.6236389, 116.1491389`), otomatis ditambahkan saat aplikasi dibuka pertama kali setelah update.
+   - Mode pengembang internal aktif otomatis saat aplikasi dibuka; tekan lama teks versi di home untuk mematikan.
+   - Panduan mengaktifkan Developer Options tiap HP ada di kartu "Panduan tiap HP" pada layar Lokasi Virtual.
+   - Toggle **Aktif otomatis saat HP dinyalakan** (default aktif) menyalakan lokasi virtual setelah boot memakai koordinat terakhir. Perlu izin lokasi dan aplikasi terpilih sebagai mock location app.
    - Quick Settings: tambahkan tile **Lokasi Virtual** lewat tombol pensil → Add a control untuk menyalakan/memativikan tanpa membuka aplikasi.
    - Notifikasi saat aktif memiliki tombol **Matikan**.
 3. Jika diminta, di *Developer options → Mock location app / Select mock location app*, pilih aplikasi ini.
