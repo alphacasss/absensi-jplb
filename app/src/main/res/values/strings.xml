@@ -39,7 +39,9 @@
     <string name="mock_stop">Nonaktifkan Lokasi</string>
     <string name="mock_status_on">Status: LOKASI VIRTUAL AKTIF</string>
     <string name="mock_status_off">Status: nonaktif</string>
-    <string name="mock_instruction">Agar lokasi pilihan terbaca aplikasi lain: buka Developer options → Mock location app/Select mock location app → pilih aplikasi ini. Lokasi diperbarui ke sistem setiap 500 ms.</string>
+    <string name="mock_instruction">Agar lokasi pilihan terbaca aplikasi lain, ikuti panduan di atas. Lokasi diperbarui ke sistem setiap 500 ms.</string>
+    <string name="mock_dev_guide_title">Panduan tiap HP (lakukan sekali)</string>
+    <string name="mock_dev_guide">1. Buka Pengaturan → Tentang ponsel → ketuk \'Nomor build\' / \'Build number\' 7 kali.\n2. Kembali ke Pengaturan → Opsi pengembang / Developer options.\n3. Pilih \'Aplikasi lokasi tiruan\' / \'Select mock location app\' → pilih Absensi Gudang JPLB.\n4. Buka aplikasi ini → tekan \'Aktifkan Lokasi\'.\nNama menu bisa beda tiap merek HP. Tanpa langkah 3, lokasi virtual ditolak Android.</string>
     <string name="mock_notif_title">Lokasi virtual aktif</string>
     <string name="map_title">Pilih Lokasi di Peta</string>
     <string name="map_search_hint">Cari nama tempat, mis. Mataram</string>
