@@ -32,4 +32,17 @@ class BootReceiverAutoStartTest {
         assertNull(autoStartTarget(true, true, "-91.0", "116.0"))
         assertNull(autoStartTarget(true, true, "-8.0", "999.0"))
     }
+
+    @Test
+    fun parseCoordinates_rejectsMissingAndInvalidValues() {
+        assertNull(parseCoordinates(null, "116.0"))
+        assertNull(parseCoordinates("-8.0", null))
+        assertNull(parseCoordinates("abc", "116.0"))
+    }
+
+    @Test
+    fun parseCoordinates_acceptsSavedCoordinate() {
+        assertEquals(-8.6236389 to 116.1491389,
+            parseCoordinates("-8.6236389", "116.1491389"))
+    }
 }

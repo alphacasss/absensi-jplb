@@ -5,6 +5,14 @@ import android.content.Context
 import android.content.Intent
 import androidx.core.content.ContextCompat
 
+/** Parse koordinat tersimpan. Null berarti tidak ada koordinat valid — jangan pernah pakai (0,0). */
+internal fun parseCoordinates(latRaw: String?, lngRaw: String?): Pair<Double, Double>? {
+    val lat = latRaw?.trim()?.toDoubleOrNull() ?: return null
+    val lng = lngRaw?.trim()?.toDoubleOrNull() ?: return null
+    if (lat !in -90.0..90.0 || lng !in -180.0..180.0) return null
+    return lat to lng
+}
+
 /** Keputusan murni: kapan auto-start boleh jalan. */
 internal fun autoStartTarget(
     devMode: Boolean,
@@ -13,10 +21,7 @@ internal fun autoStartTarget(
     lngRaw: String?
 ): Pair<Double, Double>? {
     if (!devMode || !autoStart) return null
-    val lat = latRaw?.trim()?.toDoubleOrNull() ?: return null
-    val lng = lngRaw?.trim()?.toDoubleOrNull() ?: return null
-    if (lat !in -90.0..90.0 || lng !in -180.0..180.0) return null
-    return lat to lng
+    return parseCoordinates(latRaw, lngRaw)
 }
 
 class BootReceiver : BroadcastReceiver() {

@@ -59,13 +59,7 @@ class MockLocationService : Service() {
             ACTION_START -> {
                 lat = intent.getDoubleExtra(EXTRA_LAT, lat)
                 lng = intent.getDoubleExtra(EXTRA_LNG, lng)
-                try {
-                    startForeground(NOTIFICATION_ID, buildNotification())
-                    startMock()
-                } catch (e: SecurityException) {
-                    Log.e(TAG, "Gagal start foreground", e)
-                    stopSelf()
-                }
+                beginForeground()
             }
             ACTION_STOP -> {
                 stopMock()
@@ -73,8 +67,34 @@ class MockLocationService : Service() {
                 stopForeground(true)
                 stopSelf()
             }
+            else -> {
+                // START_STICKY mengirim ulang intent null setelah proses mati.
+                // Tanpa ini service bangun tanpa notifikasi dan tanpa thread.
+                val prefs = getSharedPreferences("absensi_jplb", Context.MODE_PRIVATE)
+                val target = parseCoordinates(
+                    prefs.getString("mock_lat", null),
+                    prefs.getString("mock_lng", null)
+                )
+                if (target == null) {
+                    stopSelf()
+                } else {
+                    lat = target.first
+                    lng = target.second
+                    beginForeground()
+                }
+            }
         }
         return START_STICKY
+    }
+
+    private fun beginForeground() {
+        try {
+            startForeground(NOTIFICATION_ID, buildNotification())
+            startMock()
+        } catch (e: SecurityException) {
+            Log.e(TAG, "Gagal start foreground", e)
+            stopSelf()
+        }
     }
 
     override fun onDestroy() {
