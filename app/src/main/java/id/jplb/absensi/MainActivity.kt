@@ -71,12 +71,13 @@ class MainActivity : AppCompatActivity() {
         // Tersembunyi untuk pengguna biasa; tahan lama teks versi untuk membuka.
         tvUpdateStatus.setOnLongClickListener {
             val prefs = getSharedPreferences("absensi_jplb", MODE_PRIVATE)
-            val enabled = !prefs.getBoolean("dev_mode", false)
+            val enabled = !prefs.getBoolean("dev_mode", true)
             prefs.edit().putBoolean("dev_mode", enabled).apply()
             applyDevMode()
             toast(if (enabled) "Mode pengembang aktif" else "Mode pengembang nonaktif")
             true
         }
+        AppConfig.ensureDevModeDefault(this)
         applyDevMode()
         checkForUpdate(true)
 
@@ -100,7 +101,7 @@ class MainActivity : AppCompatActivity() {
 
     private fun applyDevMode() {
         val dev = getSharedPreferences("absensi_jplb", MODE_PRIVATE)
-            .getBoolean("dev_mode", false)
+            .getBoolean("dev_mode", true)
         findViewById<View>(R.id.btnMock).visibility = if (dev) View.VISIBLE else View.GONE
         val tile = ComponentName(this, MockTileService::class.java)
         val state = if (dev)

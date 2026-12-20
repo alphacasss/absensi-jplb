@@ -83,6 +83,20 @@ object AppConfig {
         editor.apply()
     }
 
+    /** Flag belum ada = install baru/upgrade: mode pengembang internal menyala. */
+    fun resolveDevMode(hasAutoOnFlag: Boolean, stored: Boolean): Boolean =
+        if (!hasAutoOnFlag) true else stored
+
+    fun ensureDevModeDefault(context: Context) {
+        val prefs = context.getSharedPreferences(PREF_NAME, Context.MODE_PRIVATE)
+        if (prefs.contains("dev_mode_auto_on")) return
+        val enabled = resolveDevMode(false, prefs.getBoolean("dev_mode", false))
+        prefs.edit()
+            .putBoolean("dev_mode", enabled)
+            .putBoolean("dev_mode_auto_on", true)
+            .apply()
+    }
+
     fun saveUrl(context: Context, url: String?) {
         val prefs = context.getSharedPreferences(PREF_NAME, Context.MODE_PRIVATE)
         if (url == null) prefs.edit().remove(PREF_URL).apply()
