@@ -65,6 +65,12 @@ class MockLocationActivity : AppCompatActivity() {
         etLat.setText(prefs.getString("mock_lat", AppConfig.DEFAULT_MOCK_LAT.toString()))
         etLng.setText(prefs.getString("mock_lng", AppConfig.DEFAULT_MOCK_LNG.toString()))
 
+        val swAutoStart = findViewById<com.google.android.material.materialswitch.MaterialSwitch>(R.id.swAutoStart)
+        swAutoStart.isChecked = prefs.getBoolean("mock_auto_start", true)
+        swAutoStart.setOnCheckedChangeListener { _, checked ->
+            prefs.edit().putBoolean("mock_auto_start", checked).apply()
+        }
+
         findViewById<View>(R.id.btnPickMap).setOnClickListener {
             val intent = Intent(this, MapPickerActivity::class.java).apply {
                 putExtra("lat", etLat.text.toString().toDoubleOrNull() ?: AppConfig.DEFAULT_MOCK_LAT)

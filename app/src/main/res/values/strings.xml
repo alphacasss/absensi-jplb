@@ -35,6 +35,7 @@
     <string name="mock_warning">Lokasi yang Anda pilih akan dipakai aplikasi dan browser di perangkat ini.</string>
     <string name="mock_lat">Latitude</string>
     <string name="mock_lng">Longitude</string>
+    <string name="mock_auto_start">Aktif otomatis saat HP dinyalakan</string>
     <string name="mock_start">Aktifkan Lokasi</string>
     <string name="mock_stop">Nonaktifkan Lokasi</string>
     <string name="mock_status_on">Status: LOKASI VIRTUAL AKTIF</string>
