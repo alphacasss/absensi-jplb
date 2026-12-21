@@ -38,7 +38,7 @@
     <string name="mock_stop">Nonaktifkan Lokasi</string>
     <string name="mock_status_on">Status: LOKASI VIRTUAL AKTIF</string>
     <string name="mock_status_off">Status: nonaktif</string>
-    <string name="mock_instruction">Agar lokasi pilihan terbaca aplikasi lain: buka Developer options → Mock location app/Select mock location app → pilih aplikasi ini. Lokasi diperbarui ke sistem setiap 500 ms.</string>
+    <string name="mock_instruction">Tekan Aktifkan Lokasi. Aplikasi otomatis mencoba mengaktifkan izin lokasi virtual (root/ADB); jika belum bisa, Anda akan diarahkan ke Opsi Pengembang → Select mock location app / Aplikasi lokasi tiruan → pilih aplikasi ini. Lokasi diperbarui ke sistem setiap 500 ms.</string>
     <string name="mock_notif_title">Lokasi virtual aktif</string>
     <string name="map_title">Pilih Lokasi di Peta</string>
     <string name="map_search_hint">Cari nama tempat, mis. Mataram</string>

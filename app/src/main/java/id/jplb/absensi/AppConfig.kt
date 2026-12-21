@@ -2,6 +2,8 @@ package id.jplb.absensi
 
 import android.content.Context
 import java.util.UUID
+import org.json.JSONArray
+import org.json.JSONObject
 
 object AppConfig {
     const val DEFAULT_URL =
@@ -17,43 +19,93 @@ object AppConfig {
     const val DEFAULT_MOCK_LAT = -8.633967
     const val DEFAULT_MOCK_LNG = 116.440739
     const val DEFAULT_FAV_NAME = "Lokasi Default"
+    const val WORKSHOP_FAV_NAME = "Gudang Bengkel"
+    const val WORKSHOP_MOCK_LAT = -8.6236389
+    const val WORKSHOP_MOCK_LNG = 116.1491389
+    private const val MOCK_DEFAULTS_VERSION = 3
 
     fun getUrl(context: Context): String {
         val prefs = context.getSharedPreferences(PREF_NAME, Context.MODE_PRIVATE)
         return prefs.getString(PREF_URL, DEFAULT_URL) ?: DEFAULT_URL
     }
 
-    /** Migrasi sekali: pasang koordinat default dan favorit bawaan. */
+    /** Migrasi: pasang koordinat default dan favorit bawaan (termasuk Gudang Bengkel). */
     fun ensureMockDefaults(context: Context) {
         val prefs = context.getSharedPreferences(PREF_NAME, Context.MODE_PRIVATE)
-        if (prefs.getInt("mock_defaults_version", 0) >= 1) return
+        val version = prefs.getInt("mock_defaults_version", 0)
+        if (version >= MOCK_DEFAULTS_VERSION) return
 
         val favorites = try {
-            org.json.JSONArray(prefs.getString("map_favorites", "[]"))
+            JSONArray(prefs.getString("map_favorites", "[]"))
         } catch (e: Exception) {
-            org.json.JSONArray()
+            JSONArray()
         }
-        var exists = false
-        for (i in 0 until favorites.length()) {
-            if (favorites.getJSONObject(i).optString("name") == DEFAULT_FAV_NAME) {
-                exists = true
-                break
-            }
-        }
-        if (!exists) {
+
+        if (version < 1 && indexOfFavorite(favorites, DEFAULT_FAV_NAME) < 0) {
             favorites.put(
-                org.json.JSONObject()
+                JSONObject()
                     .put("name", DEFAULT_FAV_NAME)
                     .put("lat", DEFAULT_MOCK_LAT)
                     .put("lng", DEFAULT_MOCK_LNG)
             )
         }
-        prefs.edit()
-            .putString("mock_lat", DEFAULT_MOCK_LAT.toString())
-            .putString("mock_lng", DEFAULT_MOCK_LNG.toString())
+        if (version < 3) {
+            val idx = indexOfFavorite(favorites, WORKSHOP_FAV_NAME)
+            if (idx < 0) {
+                favorites.put(
+                    JSONObject()
+                        .put("name", WORKSHOP_FAV_NAME)
+                        .put("lat", WORKSHOP_MOCK_LAT)
+                        .put("lng", WORKSHOP_MOCK_LNG)
+                )
+            } else {
+                // Perbarui ke koordinat terbaru yang lebih presisi.
+                try {
+                    val item = favorites.getJSONObject(idx)
+                    if (item.optDouble("lat") != WORKSHOP_MOCK_LAT ||
+                        item.optDouble("lng") != WORKSHOP_MOCK_LNG
+                    ) {
+                        item.put("lat", WORKSHOP_MOCK_LAT)
+                        item.put("lng", WORKSHOP_MOCK_LNG)
+                        favorites.put(idx, item)
+                    }
+                } catch (_: Exception) {
+                }
+            }
+        }
+
+        val editor = prefs.edit()
             .putString("map_favorites", favorites.toString())
-            .putInt("mock_defaults_version", 1)
-            .apply()
+            .putInt("mock_defaults_version", MOCK_DEFAULTS_VERSION)
+        if (version < 1) {
+            editor.putString("mock_lat", DEFAULT_MOCK_LAT.toString())
+                .putString("mock_lng", DEFAULT_MOCK_LNG.toString())
+        }
+        editor.apply()
+    }
+
+    fun defaultFavorites(): JSONArray = JSONArray()
+        .put(
+            JSONObject()
+                .put("name", DEFAULT_FAV_NAME)
+                .put("lat", DEFAULT_MOCK_LAT)
+                .put("lng", DEFAULT_MOCK_LNG)
+        )
+        .put(
+            JSONObject()
+                .put("name", WORKSHOP_FAV_NAME)
+                .put("lat", WORKSHOP_MOCK_LAT)
+                .put("lng", WORKSHOP_MOCK_LNG)
+        )
+
+    private fun indexOfFavorite(favorites: JSONArray, name: String): Int {
+        for (i in 0 until favorites.length()) {
+            try {
+                if (favorites.getJSONObject(i).optString("name") == name) return i
+            } catch (_: Exception) {
+            }
+        }
+        return -1
     }
 
     /** Generate/ensure device ID (UUID, stored once). */

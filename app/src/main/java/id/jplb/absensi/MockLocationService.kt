@@ -99,6 +99,18 @@ class MockLocationService : Service() {
             return
         }
 
+        if (!MockPermissionHelper.isMockLocationAllowed(this)) {
+            notifyOnMain("Izin lokasi virtual belum aktif. Pilih aplikasi ini di Opsi Pengembang.")
+            try {
+                startActivity(Intent(this, MockLocationActivity::class.java).apply {
+                    addFlags(Intent.FLAG_ACTIVITY_NEW_TASK)
+                })
+            } catch (_: Exception) {
+            }
+            stopSelf()
+            return
+        }
+
         try {
             startForeground(NOTIFICATION_ID, buildNotification())
         } catch (e: Exception) {

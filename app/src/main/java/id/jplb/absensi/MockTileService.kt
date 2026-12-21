@@ -1,6 +1,7 @@
 package id.jplb.absensi
 
 import android.Manifest
+import android.app.PendingIntent
 import android.content.ComponentName
 import android.content.Context
 import android.content.Intent
@@ -32,6 +33,10 @@ class MockTileService : TileService() {
                 updateTile(unavailable = true)
                 return
             }
+            if (!MockPermissionHelper.isMockLocationAllowed(this)) {
+                openMockActivity()
+                return
+            }
             val prefs = getSharedPreferences("absensi_jplb", Context.MODE_PRIVATE)
             val intent = Intent(this, MockLocationService::class.java).apply {
                 action = MockLocationService.ACTION_START
@@ -54,6 +59,32 @@ class MockTileService : TileService() {
             }
         }
         updateTile()
+    }
+
+    private fun openMockActivity() {
+        val intent = Intent(this, MockLocationActivity::class.java).apply {
+            addFlags(Intent.FLAG_ACTIVITY_NEW_TASK)
+        }
+        try {
+            if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.UPSIDE_DOWN_CAKE) {
+                startActivityAndCollapse(
+                    PendingIntent.getActivity(
+                        this,
+                        0,
+                        intent,
+                        PendingIntent.FLAG_IMMUTABLE or PendingIntent.FLAG_UPDATE_CURRENT
+                    )
+                )
+            } else {
+                @Suppress("DEPRECATION")
+                startActivityAndCollapse(intent)
+            }
+        } catch (_: Exception) {
+            try {
+                startActivity(intent)
+            } catch (_: Exception) {
+            }
+        }
     }
 
     private fun updateTile(unavailable: Boolean = false) {

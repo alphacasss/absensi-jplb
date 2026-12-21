@@ -42,6 +42,7 @@ class MapPickerActivity : AppCompatActivity() {
 
     override fun onCreate(savedInstanceState: Bundle?) {
         super.onCreate(savedInstanceState)
+        AppConfig.ensureMockDefaults(this)
         Configuration.getInstance().load(
             this,
             getSharedPreferences("osmdroid", MODE_PRIVATE)
@@ -116,12 +117,7 @@ class MapPickerActivity : AppCompatActivity() {
 
     private fun loadFavorites(): JSONArray {
         val raw = favPrefs.getString("map_favorites", null)
-            ?: return JSONArray().put(
-                JSONObject()
-                    .put("name", AppConfig.DEFAULT_FAV_NAME)
-                    .put("lat", AppConfig.DEFAULT_MOCK_LAT)
-                    .put("lng", AppConfig.DEFAULT_MOCK_LNG)
-            )
+            ?: return AppConfig.defaultFavorites()
         return try {
             JSONArray(raw)
         } catch (e: Exception) {
