@@ -34,6 +34,7 @@ class MockLocationService : Service() {
     companion object {
         const val ACTION_START = "id.jplb.absensi.START_MOCK"
         const val ACTION_STOP = "id.jplb.absensi.STOP_MOCK"
+        const val ACTION_STATE_CHANGED = "id.jplb.absensi.MOCK_STATE_CHANGED"
         const val EXTRA_LAT = "lat"
         const val EXTRA_LNG = "lng"
         private const val CHANNEL_ID = "mock_location"
@@ -128,6 +129,7 @@ class MockLocationService : Service() {
         running = true
         isRunning = true
         MockTileService.requestUpdate(this)
+        notifyStateChanged()
 
         mockThread = Thread {
             try {
@@ -187,6 +189,7 @@ class MockLocationService : Service() {
                 running = false
                 isRunning = false
                 MockTileService.requestUpdate(this@MockLocationService)
+                notifyStateChanged()
             }
         }.also { it.start() }
     }
@@ -199,6 +202,14 @@ class MockLocationService : Service() {
         removeProviderSafe(LocationManager.NETWORK_PROVIDER)
         isRunning = false
         MockTileService.requestUpdate(this)
+        notifyStateChanged()
+    }
+
+    private fun notifyStateChanged() {
+        try {
+            sendBroadcast(Intent(ACTION_STATE_CHANGED).setPackage(packageName))
+        } catch (_: Exception) {
+        }
     }
 
     override fun onDestroy() {

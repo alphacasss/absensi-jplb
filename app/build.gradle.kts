@@ -23,8 +23,8 @@ android {
         applicationId = "id.jplb.absensi"
         minSdk = 21
         targetSdk = 34
-        versionCode = 15
-        versionName = "1.2.15"
+        versionCode = 16
+        versionName = "1.2.16"
     }
 
     signingConfigs {
@@ -41,6 +41,7 @@ android {
     buildTypes {
         debug {
             signingConfig = signingConfigs.findByName("release")
+            applicationIdSuffix = ".devtest"
         }
         release {
             isMinifyEnabled = false
