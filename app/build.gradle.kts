@@ -23,8 +23,8 @@ android {
         applicationId = "id.jplb.absensi"
         minSdk = 21
         targetSdk = 34
-        versionCode = 13
-        versionName = "1.2.13"
+        versionCode = 14
+        versionName = "1.2.14"
     }
 
     signingConfigs {
@@ -77,6 +77,7 @@ dependencies {
     implementation("androidx.core:core-ktx:1.13.1")
     implementation("androidx.activity:activity-ktx:1.9.1")
     implementation("androidx.swiperefreshlayout:swiperefreshlayout:1.1.0")
+    implementation("androidx.webkit:webkit:1.12.1")
     implementation("com.google.android.material:material:1.12.0")
     implementation("org.osmdroid:osmdroid-android:6.1.20")
 }

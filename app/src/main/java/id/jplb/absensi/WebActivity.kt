@@ -28,6 +28,8 @@ import androidx.appcompat.app.AppCompatActivity
 import androidx.browser.customtabs.CustomTabsIntent
 import androidx.core.content.ContextCompat
 import androidx.swiperefreshlayout.widget.SwipeRefreshLayout
+import androidx.webkit.WebViewCompat
+import androidx.webkit.WebViewFeature
 import com.google.android.material.appbar.MaterialToolbar
 
 class WebActivity : AppCompatActivity() {
@@ -80,6 +82,7 @@ class WebActivity : AppCompatActivity() {
         setupToolbar()
         setupWebView()
         setupBackHandler()
+        installDeviceIdOverride()
 
         if (savedInstanceState != null && webView.restoreState(savedInstanceState) != null) {
             updateTitle(currentUrl())
@@ -281,8 +284,36 @@ class WebActivity : AppCompatActivity() {
     }
 
     /**
-     * Jika pengguna mengimpor ID perangkat dari HP lain, paksa localStorage
-     * halaman absensi memakai ID tersebut (hanya untuk mode WebView).
+     * Halaman absensi Google Apps Script berjalan di dalam iframe
+     * (*.googleusercontent.com, mis. n-xxxx-script.googleusercontent.com)
+     * dan menyimpan ID di localStorage origin iframe
+     * tersebut, bukan di origin halaman pembungkus (script.google.com).
+     * Karena itu script disuntikkan sejak awal dokumen ke semua frame yang cocok.
+     */
+    private fun installDeviceIdOverride() {
+        if (!AppConfig.hasDeviceOverride(this)) return
+        val target = AppConfig.ensureDeviceId(this)
+        val quoted = org.json.JSONObject.quote(target)
+        val script = "(function(){try{localStorage.setItem('jplb_device_id',$quoted);}catch(e){}})();"
+        if (WebViewFeature.isFeatureSupported(WebViewFeature.DOCUMENT_START_SCRIPT)) {
+            try {
+                WebViewCompat.addDocumentStartJavaScript(
+                    webView,
+                    script,
+                    setOf(
+                        "https://script.google.com",
+                        "https://*.googleusercontent.com"
+                    )
+                )
+                deviceIdInjected = true
+            } catch (_: Exception) {
+                // Biarkan fallback applyDeviceIdOverride() bekerja.
+            }
+        }
+    }
+
+    /**
+     * Fallback untuk WebView lama: coba set localStorage di frame utama.
      */
     private fun applyDeviceIdOverride(view: WebView?) {
         if (view == null || deviceIdInjected) return
