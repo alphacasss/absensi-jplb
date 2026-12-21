@@ -8,7 +8,10 @@ object AppConfig {
         "https://script.google.com/macros/s/AKfycbwRz_d-BelbTHUAe_195XoNvUr6YoN4TWMt5f9YJp9I8BHM0Z0frb0ydmSsbvDSeKWF/exec"
     private const val PREF_NAME = "absensi_jplb"
     const val PREF_URL = "app_url"
-    const val PREF_DEVICE_ID = "jplb_device_id"
+
+    /** Kunci lama dipertahankan agar ID dari versi sebelumnya tidak hilang. */
+    const val PREF_DEVICE_ID = "device_id"
+    private const val LEGACY_DEVICE_ID_KEY = "jplb_device_id"
 
     const val DEFAULT_MOCK_LAT = -8.633967
     const val DEFAULT_MOCK_LNG = 116.440739
@@ -56,11 +59,44 @@ object AppConfig {
     fun ensureDeviceId(context: Context): String {
         val prefs = context.getSharedPreferences(PREF_NAME, Context.MODE_PRIVATE)
         var deviceId = prefs.getString(PREF_DEVICE_ID, null)
-        if (deviceId == null) {
+        if (deviceId.isNullOrBlank()) {
+            deviceId = prefs.getString(LEGACY_DEVICE_ID_KEY, null)
+        }
+        if (deviceId.isNullOrBlank()) {
             deviceId = UUID.randomUUID().toString()
+        }
+        if (prefs.getString(PREF_DEVICE_ID, null) != deviceId) {
             prefs.edit().putString(PREF_DEVICE_ID, deviceId).apply()
         }
         return deviceId
+    }
+
+    /** Format JSON sama seperti v1.2.10 agar saling kompatibel. */
+    fun exportDeviceIdJson(context: Context): String {
+        return org.json.JSONObject()
+            .put("device_id", ensureDeviceId(context))
+            .put("app", "id.jplb.absensi")
+            .put("version", BuildConfig.VERSION_NAME)
+            .toString()
+    }
+
+    /** Terima JSON ({ "device_id": "..." }) atau teks polos berisi ID. */
+    fun importDeviceIdJson(context: Context, raw: String): Boolean {
+        val text = raw.trim()
+        if (text.isEmpty()) return false
+        val deviceId = try {
+            if (text.startsWith("{")) {
+                org.json.JSONObject(text).optString("device_id", "").trim()
+            } else {
+                text
+            }
+        } catch (e: Exception) {
+            ""
+        }
+        if (deviceId.isEmpty() || deviceId.contains('\n')) return false
+        context.getSharedPreferences(PREF_NAME, Context.MODE_PRIVATE)
+            .edit().putString(PREF_DEVICE_ID, deviceId).apply()
+        return true
     }
 
     fun saveUrl(context: Context, url: String?) {

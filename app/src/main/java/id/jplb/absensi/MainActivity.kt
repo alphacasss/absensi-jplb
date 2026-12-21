@@ -356,12 +356,23 @@ class MainActivity : AppCompatActivity() {
         Toast.makeText(this, message, Toast.LENGTH_SHORT).show()
     }
 
-    /** Export Device ID sebagai teks yang bisa dibagikan ke perangkat lain. */
+    /** Export Device ID sebagai file JSON (format sama dengan v1.2.10). */
     private fun exportDeviceId() {
+        val json = AppConfig.exportDeviceIdJson(this)
         val share = Intent(Intent.ACTION_SEND).apply {
-            type = "text/plain"
+            type = "application/json"
             putExtra(Intent.EXTRA_SUBJECT, "JPLB Device ID")
-            putExtra(Intent.EXTRA_TEXT, deviceId)
+            putExtra(Intent.EXTRA_TEXT, json)
+        }
+        try {
+            val dir = File(getExternalFilesDir("device"), "export").apply { mkdirs() }
+            val file = File(dir, "device_id_${deviceId}.json")
+            file.writeText(json)
+            val uri = FileProvider.getUriForFile(this, "$packageName.fileprovider", file)
+            share.putExtra(Intent.EXTRA_STREAM, uri)
+            share.addFlags(Intent.FLAG_GRANT_READ_URI_PERMISSION)
+        } catch (e: Exception) {
+            // Tetap bisa dibagikan sebagai teks walau gagal menulis file.
         }
         try {
             startActivity(Intent.createChooser(share, "Bagikan Device ID"))
@@ -370,10 +381,10 @@ class MainActivity : AppCompatActivity() {
         }
     }
 
-    /** Import Device ID dari file teks / konten yang dibagikan. */
+    /** Import Device ID dari file JSON v1.2.10 atau file teks polos. */
     private fun importDeviceId() {
         try {
-            importDeviceIdLauncher.launch("text/plain")
+            importDeviceIdLauncher.launch("*/*")
         } catch (e: Exception) {
             toast("Tidak ada aplikasi file manager: ${e.message}")
         }
@@ -381,18 +392,16 @@ class MainActivity : AppCompatActivity() {
 
     private fun importDeviceIdFrom(uri: Uri) {
         try {
-            val importId = contentResolver.openInputStream(uri)
-                ?.bufferedReader()?.use { it.readText() }?.trim().orEmpty()
-            if (importId.isEmpty()) {
-                toast("File Device ID kosong")
-                return
+            val raw = contentResolver.openInputStream(uri)
+                ?.bufferedReader()?.use { it.readText() }.orEmpty()
+            if (AppConfig.importDeviceIdJson(this, raw)) {
+                toast("ID perangkat diimpor")
+                restartApp()
+            } else {
+                toast("File tidak berisi ID perangkat yang valid")
             }
-            getSharedPreferences("absensi_jplb", MODE_PRIVATE)
-                .edit().putString(AppConfig.PREF_DEVICE_ID, importId).apply()
-            toast("Device ID diimport: $importId")
-            restartApp()
         } catch (e: Exception) {
-            toast("Gagal mengimport Device ID: ${e.message}")
+            toast("Gagal mengimpor ID perangkat: ${e.message}")
         }
     }
 

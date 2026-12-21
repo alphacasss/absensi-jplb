@@ -23,8 +23,8 @@ android {
         applicationId = "id.jplb.absensi"
         minSdk = 21
         targetSdk = 34
-        versionCode = 11
-        versionName = "1.2.11"
+        versionCode = 12
+        versionName = "1.2.12"
     }
 
     signingConfigs {
