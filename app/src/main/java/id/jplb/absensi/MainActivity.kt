@@ -1,7 +1,10 @@
 package id.jplb.absensi
 
 import android.app.AlertDialog
+import android.content.ClipData
+import android.content.ClipboardManager
 import android.content.ComponentName
+import android.content.Context
 import android.content.Intent
 import android.content.pm.PackageManager
 import android.graphics.Bitmap
@@ -11,7 +14,10 @@ import android.os.Build
 import android.os.Bundle
 import android.provider.Settings
 import android.view.View
+import android.widget.Button
 import android.widget.EditText
+import android.widget.LinearLayout
+import android.widget.ScrollView
 import android.widget.TextView
 import android.widget.Toast
 import androidx.appcompat.app.AppCompatActivity
@@ -52,7 +58,7 @@ class MainActivity : AppCompatActivity() {
         ActivityResultContracts.GetContent()
     ) { uri: Uri? -> if (uri != null) importDeviceIdFrom(uri) }
 
-    private val deviceId by lazy { AppConfig.ensureDeviceId(this) }
+    private val deviceId get() = AppConfig.ensureDeviceId(this)
 
     override fun onCreate(savedInstanceState: Bundle?) {
         super.onCreate(savedInstanceState)
@@ -67,6 +73,7 @@ class MainActivity : AppCompatActivity() {
         toolbar.setOnMenuItemClickListener { item ->
             when (item.itemId) {
                 R.id.action_check_update -> { checkForUpdate(false); true }
+                R.id.action_transfer -> { showTransferDialog(); true }
                 R.id.action_change_url -> { showUrlDialog(); true }
                 R.id.action_about -> { showAbout(); true }
                 R.id.action_export_device_id -> { exportDeviceId(); true }
@@ -182,6 +189,11 @@ class MainActivity : AppCompatActivity() {
     }
 
     private fun openAbsensi() {
+        // Jika pengguna sudah mengimpor ID perangkat, pakai WebView agar ID itu dipakai halaman.
+        if (AppConfig.hasDeviceOverride(this)) {
+            startActivity(Intent(this, WebActivity::class.java))
+            return
+        }
         val url = AppConfig.getUrl(this)
         // Sertakan device_id di query parameter (aman jika URL sudah punya query)
         val separator = if (url.contains("?")) "&" else "?"
@@ -350,6 +362,107 @@ class MainActivity : AppCompatActivity() {
             .setMessage("Aplikasi absensi Gudang JPLB. Device ID: ${deviceId}. Jika Chrome tersedia, ID dan otorisasi perangkat memakai profil Chrome yang sama. Jika tidak, aplikasi memakai browser lain atau mode WebView.")
             .setPositiveButton("OK", null)
             .show()
+    }
+
+    /** Fitur pindah perangkat: salin/tempel ID dan buka absensi dengan ID tersebut. */
+    private fun showTransferDialog() {
+        val layout = LinearLayout(this).apply {
+            orientation = LinearLayout.VERTICAL
+            setPadding(dp(20), dp(12), dp(20), dp(8))
+        }
+
+        val idView = TextView(this).apply {
+            textSize = 15f
+            setTextIsSelectable(true)
+        }
+        fun refreshId() {
+            idView.text = "ID perangkat aplikasi:\n" + AppConfig.ensureDeviceId(this)
+        }
+        refreshId()
+        layout.addView(idView)
+        layout.addView(hint(
+            "Di HP baru: tempel ID dari HP lama, lalu buka absensi lewat Mode WebView. " +
+                "Tombol BUKA ABSENSI otomatis memakai Mode WebView setelah ID diimpor."
+        ))
+
+        layout.addView(actionButton("Salin ID") {
+            copyToClipboard("JPLB Device ID", AppConfig.ensureDeviceId(this))
+            toast("ID disalin")
+        })
+        layout.addView(actionButton("Tempel ID dari clipboard") {
+            val cm = getSystemService(Context.CLIPBOARD_SERVICE) as ClipboardManager
+            val text = cm.primaryClip?.getItemAt(0)?.coerceToText(this)?.toString().orEmpty()
+            if (AppConfig.importDeviceIdJson(this, text)) {
+                refreshId()
+                toast("ID perangkat diimpor")
+            } else {
+                toast("Clipboard tidak berisi ID yang valid")
+            }
+        })
+        layout.addView(actionButton("Ambil ID dari Chrome (HP lama)") {
+            copyToClipboard("Bookmarklet", chromeBookmarklet)
+            showChromeGuide()
+        })
+        layout.addView(actionButton("Buka absensi (Mode WebView)") {
+            startActivity(Intent(this, WebActivity::class.java))
+        })
+
+        AlertDialog.Builder(this)
+            .setTitle("Pindah Perangkat")
+            .setView(ScrollView(this).apply { addView(layout) })
+            .setPositiveButton("Tutup", null)
+            .show()
+    }
+
+    private fun showChromeGuide() {
+        val steps = """
+            1. Buka halaman absensi di Chrome (tombol "Buka Chrome").
+            2. Simpan halaman sebagai bookmark: menu ⋮ → ⭐.
+            3. Buka Bookmark → long-press bookmark absensi → Edit.
+            4. Hapus isi kolom URL, tempel kode yang sudah disalin, lalu Simpan.
+            5. Buka halaman absensi, tap bookmark tadi. ID tersalin otomatis.
+            6. Kembali ke aplikasi → Pindah Perangkat → Tempel ID dari clipboard.
+        """.trimIndent()
+        AlertDialog.Builder(this)
+            .setTitle("Ambil ID dari Chrome")
+            .setMessage(steps)
+            .setPositiveButton("Buka Chrome") { _, _ ->
+                try {
+                    val intent = Intent(Intent.ACTION_VIEW, Uri.parse(AppConfig.getUrl(this)))
+                    if (isInstalled("com.android.chrome")) intent.setPackage("com.android.chrome")
+                    startActivity(intent)
+                } catch (e: Exception) {
+                    toast("Chrome tidak tersedia")
+                }
+            }
+            .setNegativeButton("Tutup", null)
+            .show()
+    }
+
+    private val chromeBookmarklet: String
+        get() = "javascript:(function(){try{var v=localStorage.getItem('jplb_device_id')||'';" +
+            "if(!v){alert('ID perangkat tidak ditemukan di Chrome');return;}" +
+            "if(navigator.clipboard&&navigator.clipboard.writeText){" +
+            "navigator.clipboard.writeText(v).then(function(){alert('ID disalin: '+v);})" +
+            ".catch(function(){prompt('Salin ID perangkat:',v);});" +
+            "}else{prompt('Salin ID perangkat:',v);}}catch(e){alert('Gagal: '+e.message);}})()"
+
+    private fun hint(text: String) = TextView(this).apply {
+        this.text = text
+        textSize = 13f
+        setPadding(0, dp(10), 0, dp(6))
+    }
+
+    private fun actionButton(label: String, onClick: () -> Unit) = Button(this).apply {
+        text = label
+        setOnClickListener { onClick() }
+    }
+
+    private fun dp(value: Int): Int = (value * resources.displayMetrics.density).toInt()
+
+    private fun copyToClipboard(label: String, value: String) {
+        val cm = getSystemService(Context.CLIPBOARD_SERVICE) as ClipboardManager
+        cm.setPrimaryClip(ClipData.newPlainText(label, value))
     }
 
     private fun toast(message: String) {

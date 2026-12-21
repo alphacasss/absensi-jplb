@@ -12,6 +12,7 @@ Aplikasi Android dengan **home screen native** (Material 3) yang membuka web app
 - Menu: muat ulang, buka di browser, ganti URL, bagikan, tentang
 - Menu **Export Device ID** / **Import Device ID**: ID perangkat (UUID tersimpan di aplikasi) dibagikan sebagai teks lalu diimport di perangkat lain, sehingga ID yang sama dipakai di semua perangkat
 - URL absensi otomatis menyertakan `?device_id=<ID>` agar server mengenali perangkat
+- Menu **Pindah Perangkat**: salin/tempel ID perangkat, panduan mengambil ID dari Chrome (bookmarklet), dan Mode WebView otomatis memakai ID yang diimpor
 - Halaman error + tombol coba lagi saat koneksi bermasalah
 
 ## Build

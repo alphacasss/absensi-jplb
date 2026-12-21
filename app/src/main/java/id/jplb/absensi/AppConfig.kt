@@ -12,6 +12,7 @@ object AppConfig {
     /** Kunci lama dipertahankan agar ID dari versi sebelumnya tidak hilang. */
     const val PREF_DEVICE_ID = "device_id"
     private const val LEGACY_DEVICE_ID_KEY = "jplb_device_id"
+    private const val PREF_DEVICE_OVERRIDE = "device_id_override"
 
     const val DEFAULT_MOCK_LAT = -8.633967
     const val DEFAULT_MOCK_LNG = 116.440739
@@ -94,9 +95,22 @@ object AppConfig {
             ""
         }
         if (deviceId.isEmpty() || deviceId.contains('\n')) return false
-        context.getSharedPreferences(PREF_NAME, Context.MODE_PRIVATE)
-            .edit().putString(PREF_DEVICE_ID, deviceId).apply()
+        setDeviceId(context, deviceId)
         return true
+    }
+
+    /** Simpan ID yang dipakai halaman absensi (localStorage Chrome/WebView). */
+    fun setDeviceId(context: Context, deviceId: String) {
+        context.getSharedPreferences(PREF_NAME, Context.MODE_PRIVATE).edit()
+            .putString(PREF_DEVICE_ID, deviceId)
+            .putBoolean(PREF_DEVICE_OVERRIDE, true)
+            .apply()
+    }
+
+    /** True jika pengguna sudah mengimpor ID dari perangkat lain. */
+    fun hasDeviceOverride(context: Context): Boolean {
+        return context.getSharedPreferences(PREF_NAME, Context.MODE_PRIVATE)
+            .getBoolean(PREF_DEVICE_OVERRIDE, false)
     }
 
     fun saveUrl(context: Context, url: String?) {

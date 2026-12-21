@@ -48,6 +48,8 @@ class WebActivity : AppCompatActivity() {
     private var pendingGeoOrigin: String? = null
     private var pendingGeoCallback: GeolocationPermissions.Callback? = null
     private var lastBackPress = 0L
+    private var deviceIdInjected = false
+    private var deviceIdReloadDone = false
 
     private val prefs by lazy { getSharedPreferences(PREF_NAME, Context.MODE_PRIVATE) }
 
@@ -174,6 +176,7 @@ class WebActivity : AppCompatActivity() {
                 progress.visibility = View.GONE
                 swipe.isRefreshing = false
                 updateTitle(url)
+                applyDeviceIdOverride(view)
             }
 
             override fun onReceivedError(
@@ -277,8 +280,33 @@ class WebActivity : AppCompatActivity() {
         swipe.setColorSchemeResources(R.color.primary, R.color.accent)
     }
 
-    private fun handleExternalUrl(url: String): Boolean {
-        if (url.startsWith("http://", true) || url.startsWith("https://", true)) return false
+    /**
+     * Jika pengguna mengimpor ID perangkat dari HP lain, paksa localStorage
+     * halaman absensi memakai ID tersebut (hanya untuk mode WebView).
+     */
+    private fun applyDeviceIdOverride(view: WebView?) {
+        if (view == null || deviceIdInjected) return
+        if (!AppConfig.hasDeviceOverride(this)) return
+        val target = AppConfig.ensureDeviceId(this)
+        view.evaluateJavascript(
+            "(function(){try{return localStorage.getItem('jplb_device_id')||'';}catch(e){return '';}})()"
+        ) { raw ->
+            val current = if (raw == null || raw == "null") "" else raw.trim().trim('"')
+            if (current == target) {
+                deviceIdInjected = true
+            } else if (!deviceIdReloadDone) {
+                deviceIdReloadDone = true
+                val quoted = org.json.JSONObject.quote(target)
+                view.evaluateJavascript(
+                    "try{localStorage.setItem('jplb_device_id',$quoted);}catch(e){}"
+                ) {
+                    view.postDelayed({ view.reload() }, 300)
+                }
+            }
+        }
+    }
+
+    private fun handleExternalUrl(url: String): Boolean {        if (url.startsWith("http://", true) || url.startsWith("https://", true)) return false
         return try {
             startActivity(Intent(Intent.ACTION_VIEW, Uri.parse(url)))
             true
