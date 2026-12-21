@@ -21,8 +21,10 @@ import androidx.browser.customtabs.CustomTabsClient
 import androidx.browser.customtabs.CustomTabsIntent
 import androidx.core.content.ContextCompat
 import androidx.core.content.FileProvider
+import androidx.swiperefreshlayout.widget.SwipeRefreshLayout
 import com.google.android.material.appbar.MaterialToolbar
 import java.io.File
+import java.util.UUID
 
 class MainActivity : AppCompatActivity() {
 
@@ -46,6 +48,12 @@ class MainActivity : AppCompatActivity() {
         "com.android.chrome.dev"
     )
 
+    private val importDeviceIdLauncher = registerForActivityResult(
+        ActivityResultContracts.GetContent()
+    ) { uri: Uri? -> if (uri != null) importDeviceIdFrom(uri) }
+
+    private val deviceId by lazy { AppConfig.ensureDeviceId(this) }
+
     override fun onCreate(savedInstanceState: Bundle?) {
         super.onCreate(savedInstanceState)
         setContentView(R.layout.activity_main)
@@ -61,6 +69,8 @@ class MainActivity : AppCompatActivity() {
                 R.id.action_check_update -> { checkForUpdate(false); true }
                 R.id.action_change_url -> { showUrlDialog(); true }
                 R.id.action_about -> { showAbout(); true }
+                R.id.action_export_device_id -> { exportDeviceId(); true }
+                R.id.action_import_device_id -> { importDeviceId(); true }
                 else -> false
             }
         }
@@ -173,6 +183,9 @@ class MainActivity : AppCompatActivity() {
 
     private fun openAbsensi() {
         val url = AppConfig.getUrl(this)
+        // Sertakan device_id di query parameter (aman jika URL sudah punya query)
+        val separator = if (url.contains("?")) "&" else "?"
+        val deviceUrl = url + separator + "device_id=" + Uri.encode(deviceId)
         val pkg = customTabPackage()
 
         if (pkg != null) {
@@ -197,12 +210,12 @@ class MainActivity : AppCompatActivity() {
 
             val tabs = builder.build()
             tabs.intent.setPackage(pkg)
-            tabs.launchUrl(this, Uri.parse(url))
+            tabs.launchUrl(this, Uri.parse(deviceUrl))
             return
         }
 
         // Tidak ada penyedia Custom Tabs: pakai browser standar apa pun.
-        val fallback = Intent(Intent.ACTION_VIEW, Uri.parse(url))
+        val fallback = Intent(Intent.ACTION_VIEW, Uri.parse(deviceUrl))
         fallback.flags = Intent.FLAG_ACTIVITY_NEW_TASK
         try {
             startActivity(fallback)
@@ -334,12 +347,58 @@ class MainActivity : AppCompatActivity() {
     private fun showAbout() {
         AlertDialog.Builder(this)
             .setTitle(R.string.app_name)
-            .setMessage("Aplikasi absensi Gudang JPLB. Jika Chrome tersedia, ID dan otorisasi perangkat memakai profil Chrome yang sama. Jika tidak, aplikasi memakai browser lain atau mode WebView.")
+            .setMessage("Aplikasi absensi Gudang JPLB. Device ID: ${deviceId}. Jika Chrome tersedia, ID dan otorisasi perangkat memakai profil Chrome yang sama. Jika tidak, aplikasi memakai browser lain atau mode WebView.")
             .setPositiveButton("OK", null)
             .show()
     }
 
     private fun toast(message: String) {
         Toast.makeText(this, message, Toast.LENGTH_SHORT).show()
+    }
+
+    /** Export Device ID sebagai teks yang bisa dibagikan ke perangkat lain. */
+    private fun exportDeviceId() {
+        val share = Intent(Intent.ACTION_SEND).apply {
+            type = "text/plain"
+            putExtra(Intent.EXTRA_SUBJECT, "JPLB Device ID")
+            putExtra(Intent.EXTRA_TEXT, deviceId)
+        }
+        try {
+            startActivity(Intent.createChooser(share, "Bagikan Device ID"))
+        } catch (e: Exception) {
+            toast("Gagal membagikan Device ID: ${e.message}")
+        }
+    }
+
+    /** Import Device ID dari file teks / konten yang dibagikan. */
+    private fun importDeviceId() {
+        try {
+            importDeviceIdLauncher.launch("text/plain")
+        } catch (e: Exception) {
+            toast("Tidak ada aplikasi file manager: ${e.message}")
+        }
+    }
+
+    private fun importDeviceIdFrom(uri: Uri) {
+        try {
+            val importId = contentResolver.openInputStream(uri)
+                ?.bufferedReader()?.use { it.readText() }?.trim().orEmpty()
+            if (importId.isEmpty()) {
+                toast("File Device ID kosong")
+                return
+            }
+            getSharedPreferences("absensi_jplb", MODE_PRIVATE)
+                .edit().putString(AppConfig.PREF_DEVICE_ID, importId).apply()
+            toast("Device ID diimport: $importId")
+            restartApp()
+        } catch (e: Exception) {
+            toast("Gagal mengimport Device ID: ${e.message}")
+        }
+    }
+
+    private fun restartApp() {
+        val intent = Intent(this, MainActivity::class.java)
+        intent.addFlags(Intent.FLAG_ACTIVITY_NEW_TASK or Intent.FLAG_ACTIVITY_CLEAR_TASK)
+        startActivity(intent)
     }
 }

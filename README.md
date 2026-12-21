@@ -10,6 +10,8 @@ Aplikasi Android dengan **home screen native** (Material 3) yang membuka web app
 - Tombol "Mode WebView" membuka `WebActivity` (UI WebView penuh) jika ingin tampilan dalam aplikasi; otorisasi harus didaftarkan sekali di mode ini
 - Pull-to-refresh, back/forward/home/reload (mode fallback WebView)
 - Menu: muat ulang, buka di browser, ganti URL, bagikan, tentang
+- Menu **Export Device ID** / **Import Device ID**: ID perangkat (UUID tersimpan di aplikasi) dibagikan sebagai teks lalu diimport di perangkat lain, sehingga ID yang sama dipakai di semua perangkat
+- URL absensi otomatis menyertakan `?device_id=<ID>` agar server mengenali perangkat
 - Halaman error + tombol coba lagi saat koneksi bermasalah
 
 ## Build

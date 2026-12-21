@@ -1,5 +1,6 @@
 package id.jplb.absensi
 
+import android.Manifest
 import android.annotation.SuppressLint
 import android.app.Notification
 import android.app.NotificationChannel
@@ -7,9 +8,8 @@ import android.app.NotificationManager
 import android.app.PendingIntent
 import android.app.Service
 import android.content.Context
-import android.content.ComponentName
 import android.content.Intent
-import android.location.Criteria
+import android.content.pm.PackageManager
 import android.location.Location
 import android.location.LocationManager
 import android.location.provider.ProviderProperties
@@ -18,13 +18,16 @@ import android.os.Handler
 import android.os.IBinder
 import android.os.Looper
 import android.os.SystemClock
+import android.provider.Settings
 import android.util.Log
 import android.widget.Toast
 import androidx.core.app.NotificationCompat
+import androidx.core.content.ContextCompat
 
 /**
  * Menyuntikkan lokasi uji ke provider GPS dan Network.
  * Pendekatan mengikuti FakeTraveler / Android-Mock-Location (GPL).
+ * Disesuaikan agar bekerja di Android S (API 31) ke atas.
  */
 class MockLocationService : Service() {
 
@@ -36,15 +39,21 @@ class MockLocationService : Service() {
         private const val CHANNEL_ID = "mock_location"
         private const val NOTIFICATION_ID = 91
         private const val TAG = "MockLocationService"
+        private const val PREF_NAME = "absensi_jplb"
+
+        @Volatile
         var isRunning = false
             private set
     }
 
     private lateinit var locationManager: LocationManager
     private var mockThread: Thread? = null
+    @Volatile
     private var running = false
-    private var lat = 0.0
-    private var lng = 0.0
+    @Volatile
+    private var lat = AppConfig.DEFAULT_MOCK_LAT
+    @Volatile
+    private var lng = AppConfig.DEFAULT_MOCK_LNG
 
     override fun onCreate() {
         super.onCreate()
@@ -56,17 +65,7 @@ class MockLocationService : Service() {
 
     override fun onStartCommand(intent: Intent?, flags: Int, startId: Int): Int {
         when (intent?.action) {
-            ACTION_START -> {
-                lat = intent.getDoubleExtra(EXTRA_LAT, lat)
-                lng = intent.getDoubleExtra(EXTRA_LNG, lng)
-                try {
-                    startForeground(NOTIFICATION_ID, buildNotification())
-                    startMock()
-                } catch (e: SecurityException) {
-                    Log.e(TAG, "Gagal start foreground", e)
-                    stopSelf()
-                }
-            }
+            ACTION_START -> handleStart(intent)
             ACTION_STOP -> {
                 stopMock()
                 @Suppress("DEPRECATION")
@@ -74,29 +73,61 @@ class MockLocationService : Service() {
                 stopSelf()
             }
         }
-        return START_STICKY
+        return START_NOT_STICKY
     }
 
-    override fun onDestroy() {
-        stopMock()
-        super.onDestroy()
+    private fun handleStart(intent: Intent) {
+        val prefs = getSharedPreferences(PREF_NAME, Context.MODE_PRIVATE)
+        lat = intent.getDoubleExtra(
+            EXTRA_LAT,
+            prefs.getString("mock_lat", AppConfig.DEFAULT_MOCK_LAT.toString())?.toDoubleOrNull()
+                ?: AppConfig.DEFAULT_MOCK_LAT
+        )
+        lng = intent.getDoubleExtra(
+            EXTRA_LNG,
+            prefs.getString("mock_lng", AppConfig.DEFAULT_MOCK_LNG.toString())?.toDoubleOrNull()
+                ?: AppConfig.DEFAULT_MOCK_LNG
+        )
+
+        val hasPermission = ContextCompat.checkSelfPermission(
+            this, Manifest.permission.ACCESS_FINE_LOCATION
+        ) == PackageManager.PERMISSION_GRANTED
+
+        if (!hasPermission) {
+            notifyOnMain("Izin lokasi diperlukan untuk mengaktifkan lokasi virtual.")
+            stopSelf()
+            return
+        }
+
+        try {
+            startForeground(NOTIFICATION_ID, buildNotification())
+        } catch (e: Exception) {
+            Log.e(TAG, "Gagal start foreground", e)
+            notifyOnMain("Lokasi virtual gagal dijalankan.")
+            stopSelf()
+            return
+        }
+
+        startMock()
     }
 
-    @SuppressLint("MissingPermission")
     private fun startMock() {
         if (running) return
         running = true
         isRunning = true
+        MockTileService.requestUpdate(this)
+
         mockThread = Thread {
             try {
-                addTestProvider(LocationManager.GPS_PROVIDER, fine = true)
-                addTestProvider(LocationManager.NETWORK_PROVIDER, fine = false)
-                locationManager.setTestProviderEnabled(LocationManager.GPS_PROVIDER, true)
-                locationManager.setTestProviderEnabled(LocationManager.NETWORK_PROVIDER, true)
+                addTestProvider(LocationManager.GPS_PROVIDER, true)
+                addTestProvider(LocationManager.NETWORK_PROVIDER, false)
+                enableProviderSafe(LocationManager.GPS_PROVIDER)
+                enableProviderSafe(LocationManager.NETWORK_PROVIDER)
 
                 while (running) {
                     val now = System.currentTimeMillis()
                     val elapsed = SystemClock.elapsedRealtimeNanos()
+
                     val gpsLoc = Location(LocationManager.GPS_PROVIDER).apply {
                         latitude = lat
                         longitude = lng
@@ -112,6 +143,7 @@ class MockLocationService : Service() {
                         time = now
                         elapsedRealtimeNanos = elapsed
                     }
+
                     locationManager.setTestProviderLocation(LocationManager.GPS_PROVIDER, gpsLoc)
                     try {
                         locationManager.setTestProviderLocation(LocationManager.NETWORK_PROVIDER, netLoc)
@@ -122,7 +154,17 @@ class MockLocationService : Service() {
                 }
             } catch (se: SecurityException) {
                 Log.e(TAG, "Mock location ditolak", se)
-                notifyOnMain("Lokasi virtual gagal. Pilih aplikasi ini di Developer options → Mock location app.")
+                running = false
+                isRunning = false
+                Handler(Looper.getMainLooper()).post {
+                    Toast.makeText(
+                        applicationContext,
+                        "Lokasi virtual ditolak. Buka Developer options → Select mock location app → pilih aplikasi ini.",
+                        Toast.LENGTH_LONG
+                    ).show()
+                    openMockLocationSettings()
+                    stopSelf()
+                }
             } catch (e: InterruptedException) {
                 Thread.currentThread().interrupt()
             } catch (e: Exception) {
@@ -147,22 +189,51 @@ class MockLocationService : Service() {
         MockTileService.requestUpdate(this)
     }
 
+    override fun onDestroy() {
+        stopMock()
+        super.onDestroy()
+    }
+
+    private fun enableProviderSafe(provider: String) {
+        try {
+            locationManager.setTestProviderEnabled(provider, true)
+        } catch (e: Exception) {
+            Log.d(TAG, "enable $provider: ${e.message}")
+        }
+    }
+
     @SuppressLint("MissingPermission")
     private fun addTestProvider(provider: String, fine: Boolean) {
         if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.S) {
             val props = ProviderProperties.Builder()
-                .setPowerUsage(if (fine) ProviderProperties.POWER_USAGE_HIGH else ProviderProperties.POWER_USAGE_LOW)
-                .setAccuracy(if (fine) ProviderProperties.ACCURACY_FINE else ProviderProperties.ACCURACY_COARSE)
+                .setPowerUsage(
+                    if (fine) ProviderProperties.POWER_USAGE_HIGH
+                    else ProviderProperties.POWER_USAGE_LOW
+                )
+                .setAccuracy(
+                    if (fine) ProviderProperties.ACCURACY_FINE
+                    else ProviderProperties.ACCURACY_COARSE
+                )
                 .setHasNetworkRequirement(true)
+                .setHasSatelliteRequirement(fine)
+                .setHasCellRequirement(false)
                 .build()
             locationManager.addTestProvider(provider, props)
         } else {
             @Suppress("DEPRECATION")
             locationManager.addTestProvider(
                 provider,
-                true, false, false, false, fine, fine, fine,
-                if (fine) Criteria.POWER_HIGH else Criteria.POWER_LOW,
-                if (fine) Criteria.ACCURACY_FINE else Criteria.ACCURACY_COARSE
+                true,
+                fine,
+                false,
+                false,
+                fine,
+                fine,
+                fine,
+                if (fine) ProviderProperties.POWER_USAGE_HIGH
+                else ProviderProperties.POWER_USAGE_LOW,
+                if (fine) ProviderProperties.ACCURACY_FINE
+                else ProviderProperties.ACCURACY_COARSE
             )
         }
     }
@@ -176,9 +247,27 @@ class MockLocationService : Service() {
         }
     }
 
+    /** Buka halaman Developer options (tempat memilih Mock location app). */
+    private fun openMockLocationSettings() {
+        val candidates = listOf(
+            Intent(Settings.ACTION_APPLICATION_DEVELOPMENT_SETTINGS),
+            Intent(Settings.ACTION_DEVICE_INFO_SETTINGS),
+            Intent(Settings.ACTION_SETTINGS)
+        )
+        for (intent in candidates) {
+            try {
+                intent.addFlags(Intent.FLAG_ACTIVITY_NEW_TASK)
+                startActivity(intent)
+                return
+            } catch (e: Exception) {
+                Log.d(TAG, "open settings gagal: ${e.message}")
+            }
+        }
+    }
+
     private fun notifyOnMain(message: String) {
         Handler(Looper.getMainLooper()).post {
-            Toast.makeText(this, message, Toast.LENGTH_LONG).show()
+            Toast.makeText(applicationContext, message, Toast.LENGTH_LONG).show()
         }
     }
 
@@ -197,12 +286,12 @@ class MockLocationService : Service() {
             PendingIntent.FLAG_IMMUTABLE or PendingIntent.FLAG_UPDATE_CURRENT
         )
         return NotificationCompat.Builder(this, CHANNEL_ID)
-            .setSmallIcon(R.drawable.ic_home)
+            .setSmallIcon(android.R.drawable.ic_menu_myplaces)
             .setContentTitle(getString(R.string.mock_notif_title))
             .setContentText("$lat, $lng")
             .setContentIntent(pi)
             .addAction(
-                R.drawable.ic_close,
+                android.R.drawable.ic_menu_close_clear_cancel,
                 getString(R.string.notif_stop),
                 PendingIntent.getService(
                     this, 2,

@@ -1,12 +1,14 @@
 package id.jplb.absensi
 
 import android.content.Context
+import java.util.UUID
 
 object AppConfig {
     const val DEFAULT_URL =
         "https://script.google.com/macros/s/AKfycbwRz_d-BelbTHUAe_195XoNvUr6YoN4TWMt5f9YJp9I8BHM0Z0frb0ydmSsbvDSeKWF/exec"
     private const val PREF_NAME = "absensi_jplb"
     const val PREF_URL = "app_url"
+    const val PREF_DEVICE_ID = "jplb_device_id"
 
     const val DEFAULT_MOCK_LAT = -8.633967
     const val DEFAULT_MOCK_LNG = 116.440739
@@ -48,6 +50,17 @@ object AppConfig {
             .putString("map_favorites", favorites.toString())
             .putInt("mock_defaults_version", 1)
             .apply()
+    }
+
+    /** Generate/ensure device ID (UUID, stored once). */
+    fun ensureDeviceId(context: Context): String {
+        val prefs = context.getSharedPreferences(PREF_NAME, Context.MODE_PRIVATE)
+        var deviceId = prefs.getString(PREF_DEVICE_ID, null)
+        if (deviceId == null) {
+            deviceId = UUID.randomUUID().toString()
+            prefs.edit().putString(PREF_DEVICE_ID, deviceId).apply()
+        }
+        return deviceId
     }
 
     fun saveUrl(context: Context, url: String?) {
